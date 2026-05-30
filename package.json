@@ -1,0 +1,24 @@
+{
+  "name": "orb-demo",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "copy-mediapipe": "mkdir -p public/mediapipe-wasm && cp node_modules/@mediapipe/tasks-vision/wasm/* public/mediapipe-wasm/",
+    "postinstall": "npm run copy-mediapipe"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "^0.10.22",
+    "smplr": "^0.26.0",
+    "three": "^0.171.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.184.1",
+    "typescript": "^6.0.3",
+    "vite": "^6.0.7"
+  }
+}

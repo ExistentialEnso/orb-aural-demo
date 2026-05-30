@@ -1,0 +1,7 @@
+/node_modules
+/dist
+/.playwright-mcp
+/public/mediapipe-wasm
+.DS_Store
+*.log
+.env*

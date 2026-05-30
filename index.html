@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Orb · Hand-tracked spatial demo</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --fg: #f5f1ea;
+        --muted: rgba(245, 241, 234, 0.55);
+        --accent: #ffb86b;
+      }
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #050507;
+        font-family: ui-sans-serif, -apple-system, "SF Pro Text", system-ui, sans-serif;
+        color: var(--fg);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      #stage {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100dvh;
+        display: block;
+      }
+
+      /* Hidden video element — used only as a texture source for Three.js. */
+      #cam {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .hud {
+        position: fixed;
+        z-index: 10;
+        pointer-events: none;
+        font-feature-settings: "tnum" 1, "ss01" 1;
+      }
+
+      .hud.top-left {
+        top: 24px;
+        left: 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .hud.top-left .eyebrow {
+        font-size: 10px;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+
+      .hud.top-left .title {
+        font-size: 15px;
+        letter-spacing: 0.02em;
+      }
+
+      .hud.bottom {
+        bottom: 24px;
+        left: 50%;
+        transform: translateX(-50%);
+        text-align: center;
+        font-size: 12px;
+        color: var(--muted);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .hud.bottom .pinch {
+        display: inline-block;
+        min-width: 4ch;
+        color: var(--fg);
+      }
+
+      .hud.bottom .pinch.active {
+        color: var(--accent);
+      }
+
+      #intro {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        background: radial-gradient(120% 90% at 50% 50%, #14101a 0%, #050507 70%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 24px;
+        text-align: center;
+        padding: 32px;
+        transition: opacity 700ms ease, visibility 0s linear 700ms;
+      }
+
+      #intro.hidden {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+
+      #intro h1 {
+        margin: 0;
+        font-size: 28px;
+        font-weight: 500;
+        letter-spacing: -0.01em;
+        max-width: 32ch;
+      }
+
+      #intro p {
+        margin: 0;
+        color: var(--muted);
+        max-width: 48ch;
+        line-height: 1.6;
+        font-size: 14px;
+      }
+
+      #start {
+        appearance: none;
+        background: transparent;
+        color: var(--fg);
+        border: 1px solid rgba(245, 241, 234, 0.35);
+        border-radius: 999px;
+        padding: 12px 28px;
+        font: inherit;
+        font-size: 13px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        cursor: pointer;
+        transition: border-color 200ms ease, background 200ms ease, transform 200ms ease;
+      }
+
+      #start:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+        transform: translateY(-1px);
+      }
+
+      #error {
+        position: fixed;
+        bottom: 24px;
+        right: 24px;
+        max-width: 320px;
+        padding: 12px 16px;
+        border: 1px solid rgba(255, 100, 100, 0.4);
+        background: rgba(60, 10, 10, 0.6);
+        color: #ffd9d4;
+        font-size: 12px;
+        border-radius: 8px;
+        display: none;
+      }
+
+      /* Fingertip indicators — colored dots that follow each fingertip.
+         Hue rises with pitch (thumb = red/low, pinky = blue/high). */
+      .fingertip-indicators {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 5;
+      }
+      .fingertip-indicators .dot {
+        position: absolute;
+        width: 16px;
+        height: 16px;
+        margin: -8px 0 0 -8px;
+        border-radius: 50%;
+        border: 1.5px solid rgba(255, 255, 255, 0.85);
+        background: var(--c);
+        box-shadow: 0 0 18px var(--c), 0 0 4px rgba(0, 0, 0, 0.6) inset;
+        opacity: 0;
+        transition: opacity 220ms ease;
+        will-change: transform, opacity;
+      }
+      .fingertip-indicators .dot.visible { opacity: 0.92; }
+      .dot-thumb  { --c: #ff5870; }
+      .dot-index  { --c: #ffa14a; }
+      .dot-middle { --c: #ffe24a; }
+      .dot-ring   { --c: #6aff9c; }
+      .dot-pinky  { --c: #6bd4ff; }
+    </style>
+  </head>
+  <body>
+    <div id="intro">
+      <h1>Spatial-Aural Interaction Demo</h1>
+      <button id="start">Enter</button>
+    </div>
+
+    <video id="cam" autoplay playsinline muted></video>
+    <canvas id="stage"></canvas>
+
+    <div class="fingertip-indicators" id="fingertip-indicators">
+      <div class="dot dot-thumb"></div>
+      <div class="dot dot-index"></div>
+      <div class="dot dot-middle"></div>
+      <div class="dot dot-ring"></div>
+      <div class="dot dot-pinky"></div>
+    </div>
+
+    <div class="hud bottom">
+      Pinch <span class="pinch" id="pinch-readout">000</span>
+    </div>
+
+    <div id="error"></div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
